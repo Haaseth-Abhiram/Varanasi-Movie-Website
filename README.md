@@ -1,6 +1,5 @@
 # Varanasi Movie Countdown Clone
 
-An exact replica of the [Varanasi Countdown](https://varanasi-countdown.vercel.app/) website.
 
 ## Features Included
 
