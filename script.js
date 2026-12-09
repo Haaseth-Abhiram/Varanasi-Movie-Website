@@ -5,7 +5,8 @@ const RELEASE_DATE = new Date('2027-08-12T00:00:00+05:30'); // IST timezone
 const YOUTUBE_TRAILER_ID = 'jDGETw3YAHc'; // YouTube video ID
 const BACKGROUND_VIDEO_START_TIME = 150; // 2:30 in seconds
 
-const MASTER_4K_URL = "https://github.com/Haaseth-Abhiram/Varanasi-Movie-Website/releases/download/v1.0.0/experience-4k.mp4";
+const MASTER_4K_VP9_URL = "https://github.com/Haaseth-Abhiram/Varanasi-Movie-Website/releases/download/v1.1.0/experience-4k-vp9.mp4";
+const MASTER_4K_H264_URL = "https://github.com/Haaseth-Abhiram/Varanasi-Movie-Website/releases/download/v1.1.0/experience-4k-h264.mp4";
 const LOCAL_4K_URL = "assets/experience-4k.mp4";
 const LOCAL_1080P_URL = "assets/experience-1080p.mp4";
 const LOCAL_720P_URL = "assets/experience-720p.mp4";
@@ -17,10 +18,10 @@ function isMobileDevice() {
         /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);
 }
 
-function supportsAV1Video(videoEl) {
+function supportsVP9Video(videoEl) {
     if (!videoEl || typeof videoEl.canPlayType !== 'function') return false;
-    return videoEl.canPlayType('video/mp4; codecs="av01.0.12M.08, mp4a.40.2"') === 'probably' ||
-           videoEl.canPlayType('video/mp4; codecs="av01.0.08M.08, mp4a.40.2"') === 'probably';
+    return videoEl.canPlayType('video/mp4; codecs="vp09.00.50.08, mp4a.40.2"') === 'probably' ||
+           videoEl.canPlayType('video/mp4; codecs="vp09.00.40.08, mp4a.40.2"') === 'probably';
 }
 
 function lockLandscapeOrientation() {
@@ -366,12 +367,17 @@ function initTrailerModal() {
 
         const optimalTrailerSrc = isMobileDevice()
             ? LOCAL_1080P_URL
-            : (supportsAV1Video(modalVideo) ? MASTER_4K_URL : LOCAL_4K_URL);
+            : (supportsVP9Video(modalVideo) ? MASTER_4K_VP9_URL : MASTER_4K_H264_URL);
 
         const fallbackModalSource = () => {
             const cur = modalVideo.currentSrc || modalVideo.src || '';
-            if (cur.includes('github.com') || cur.includes('release-assets')) {
-                console.warn('Trailer 4K remote unavailable, falling back to local 4K');
+            if (cur.includes('experience-4k-vp9.mp4')) {
+                console.warn('Trailer 4K VP9 unavailable, switching to 4K H.264');
+                modalVideo.src = MASTER_4K_H264_URL;
+                modalVideo.load();
+                modalVideo.play().catch(() => {});
+            } else if (cur.includes('experience-4k-h264.mp4')) {
+                console.warn('Trailer remote 4K unavailable, falling back to local 4K');
                 modalVideo.src = isMobileDevice() ? LOCAL_1080P_URL : LOCAL_4K_URL;
                 modalVideo.load();
                 modalVideo.play().catch(() => {});
@@ -863,11 +869,11 @@ function initCinemaScopes() {
         });
     });
 
-    // Multi-Resolution Video Setup (Mobile-safe H.264 default on phones + Pristine 4K Master on Desktop)
+    // Multi-Resolution Video Setup (Mobile-safe H.264 default on phones + Pristine 4K Dual-Codec Master on Desktop)
     const mobileViewport = isMobileDevice();
-    const canPlayAV1 = supportsAV1Video(videoEl);
+    const canPlayVP9 = supportsVP9Video(videoEl);
     const RESOLUTION_SOURCES = {
-        2160: (!mobileViewport && canPlayAV1) ? MASTER_4K_URL : LOCAL_4K_URL,
+        2160: canPlayVP9 ? MASTER_4K_VP9_URL : MASTER_4K_H264_URL,
         1080: LOCAL_1080P_URL,
         720: LOCAL_720P_URL,
         480: LOCAL_480P_URL
@@ -924,14 +930,20 @@ function initCinemaScopes() {
         }
     }
 
-    // Resilient multi-tier fallback (handles both network errors and audio-only/unsupported codec black screens):
-    // 1. Remote 4K AV1 -> Local 4K H.264 (desktop) or 1080p H.264 (mobile)
-    // 2. Local 4K H.264 -> 1080p H.264
-    // 3. 1080p H.264 -> 720p H.264
+    // Resilient multi-tier fallback (handles both network errors and unsupported codec black screens):
+    // 1. Remote 4K VP9 -> Remote 4K H.264
+    // 2. Remote 4K H.264 -> Local 4K H.264 (desktop) or 1080p H.264 (mobile)
+    // 3. Local 4K H.264 -> 1080p H.264 -> 720p H.264
     function fallbackScopeSource() {
         const cur = videoEl.currentSrc || videoEl.src || '';
         console.warn('Cinema scope video fallback triggered for source:', cur);
-        if (cur.includes('github.com') || cur.includes('release-assets')) {
+        if (cur.includes('experience-4k-vp9.mp4')) {
+            currentLoadedSrc = MASTER_4K_H264_URL;
+            videoEl.src = MASTER_4K_H264_URL;
+            videoEl.load();
+            startVideoPlayback();
+            if (resLabel) resLabel.textContent = '4K';
+        } else if (cur.includes('experience-4k-h264.mp4')) {
             const nextSrc = mobileViewport ? LOCAL_1080P_URL : LOCAL_4K_URL;
             currentLoadedSrc = nextSrc;
             videoEl.src = nextSrc;
