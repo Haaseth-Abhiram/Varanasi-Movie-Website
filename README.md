@@ -3,7 +3,7 @@
 
 ## Features Included
 
-- **Live Countdown Timer**: Counts down to April 7, 2027 (`2027-04-07T00:00:00+05:30` IST) with smooth digit transitions.
+- **Live Countdown Timer**: Counts down to August 12, 2027 (`2027-08-12T00:00:00+05:30` IST) with smooth digit transitions.
 - **Sound & Video Background**:
   - High-definition native video sequence (`assets/hero-loop.mp4`) that plays through once and smoothly cross-fades to the background photo (`image 1.jpg`).
   - Synchronized AAC soundtrack (`assets/hero-audio.m4a`) that begins playing once upon the user scrolling the page (with glowing **"🔊 Scroll to play sound"** hint).
@@ -19,7 +19,7 @@
 - **Story Cards**: Background images `image 3.jpg` and `image 4.jpg`.
 - **Interactive Modals & Actions**:
   - **WATCH TEASER / WATCH** button: Opens the full trailer modal with embedded video and keyboard shortcut support (Escape / Space / Enter).
-  - **ADD REMINDER** button: Automatically creates a Google Calendar event for the worldwide release on April 7, 2027.
+  - **ADD REMINDER** button: Automatically creates a Google Calendar event for the worldwide release on August 12, 2027.
 - **Visual Effects**:
   - Particle intro loading screen with progress bar.
   - Gold cursor glow effect on desktop.

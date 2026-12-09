@@ -2031,6 +2031,48 @@ footer {
     .scope-screen-container {
         max-width: 96vw;
     }
+
+    .scope-play-circle {
+        width: 54px;
+        height: 54px;
+        font-size: 1.2rem;
+    }
+
+    .scope-format-badge {
+        top: 0.6rem;
+        right: 0.6rem;
+        font-size: 0.65rem;
+        padding: 0.25rem 0.6rem;
+    }
+
+    .scope-toast {
+        top: 2.5rem;
+        right: 0.6rem;
+        font-size: 0.7rem;
+        padding: 0.25rem 0.6rem;
+    }
+
+    .scope-controls-bar {
+        opacity: 1;
+        gap: 0.45rem;
+        padding: 0.6rem 0.75rem;
+    }
+
+    .scope-ctrl-btn {
+        font-size: 0.95rem;
+        padding: 0.2rem;
+    }
+
+    .scope-time {
+        font-size: 0.72rem;
+        min-width: 32px;
+    }
+}
+
+@media (hover: none) {
+    .scope-controls-bar {
+        opacity: 1;
+    }
 }
 
 @media (prefers-reduced-motion: reduce) {

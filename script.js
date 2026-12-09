@@ -1,9 +1,27 @@
 // ====================================
 // CONFIGURATION
 // ====================================
-const RELEASE_DATE = new Date('2027-04-07T00:00:00+05:30'); // IST timezone
+const RELEASE_DATE = new Date('2027-08-12T00:00:00+05:30'); // IST timezone
 const YOUTUBE_TRAILER_ID = 'jDGETw3YAHc'; // YouTube video ID
 const BACKGROUND_VIDEO_START_TIME = 150; // 2:30 in seconds
+
+const MASTER_4K_URL = "https://github.com/Haaseth-Abhiram/Varanasi-Movie-Website/releases/download/v1.0.0/experience-4k.mp4";
+const LOCAL_4K_URL = "assets/experience-4k.mp4";
+const LOCAL_1080P_URL = "assets/experience-1080p.mp4";
+const LOCAL_720P_URL = "assets/experience-720p.mp4";
+const LOCAL_480P_URL = "assets/experience-480p.mp4";
+
+function isMobileDevice() {
+    return window.innerWidth <= 768 ||
+        (window.matchMedia && window.matchMedia('(hover: none) and (pointer: coarse)').matches) ||
+        /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);
+}
+
+function supportsAV1Video(videoEl) {
+    if (!videoEl || typeof videoEl.canPlayType !== 'function') return false;
+    return videoEl.canPlayType('video/mp4; codecs="av01.0.12M.08, mp4a.40.2"') === 'probably' ||
+           videoEl.canPlayType('video/mp4; codecs="av01.0.08M.08, mp4a.40.2"') === 'probably';
+}
 
 // ====================================
 // HERO VIDEO & AUDIO BACKGROUND
@@ -97,6 +115,11 @@ function startHeroAudioOnce(audioPlayer, videoPlayer) {
         });
     }
 
+    if (videoPlayer && videoPlayer.paused && !heroVideoEnded && window.pageYOffset < 600) {
+        videoPlayer.muted = true;
+        videoPlayer.play().catch(() => {});
+    }
+
     // Dismiss hint
     const hint = document.getElementById('unmute-hint');
     if (hint) {
@@ -115,6 +138,12 @@ function initHeroVideo() {
     
     // Play ONCE (do not loop)
     videoPlayer.loop = false;
+    videoPlayer.defaultMuted = true;
+    videoPlayer.muted = true;
+    videoPlayer.playsInline = true;
+    videoPlayer.setAttribute('playsinline', '');
+    videoPlayer.setAttribute('webkit-playsinline', '');
+
     if (audioPlayer) {
         audioPlayer.loop = false;
         audioPlayer.addEventListener('ended', () => {
@@ -125,14 +154,39 @@ function initHeroVideo() {
     videoContainer.classList.add('playing');
     bgImage.classList.add('hidden');
 
-    // Hero background video is strictly visual (always muted, plays once)
-    videoPlayer.muted = true;
-    const playPromise = videoPlayer.play();
-    if (playPromise !== undefined) {
-        playPromise.catch((err) => {
-            console.log('Video autoplay deferred:', err);
-        });
+    function tryPlayHeroVideo() {
+        if (heroVideoEnded || window.pageYOffset >= 600 || !videoPlayer.paused) return;
+        videoPlayer.muted = true;
+        const playPromise = videoPlayer.play();
+        if (playPromise !== undefined) {
+            playPromise.catch((err) => {
+                console.log('Video autoplay deferred:', err);
+            });
+        }
     }
+
+    tryPlayHeroVideo();
+
+    videoPlayer.addEventListener('canplay', tryPlayHeroVideo, { once: true });
+    videoPlayer.addEventListener('error', () => {
+        console.warn('Hero background video failed to load, showing background image.');
+        showBackgroundImage();
+    });
+
+    // Retry muted autoplay after loading screen fades or on first mobile touch/scroll
+    setTimeout(tryPlayHeroVideo, 2100);
+    window.addEventListener('touchstart', tryPlayHeroVideo, { passive: true, once: true });
+    window.addEventListener('pointerdown', tryPlayHeroVideo, { passive: true, once: true });
+    window.addEventListener('scroll', () => {
+        if (window.pageYOffset < 600) {
+            tryPlayHeroVideo();
+        }
+    }, { passive: true });
+    document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible') {
+            tryPlayHeroVideo();
+        }
+    });
 
     // When the video ends, smoothly transition to the photo (image 1.jpg)
     videoPlayer.addEventListener('ended', () => {
@@ -289,20 +343,42 @@ function initTrailerModal() {
     if (!modal) return;
 
     if (modalVideo) {
-        modalVideo.addEventListener('error', () => {
+        modalVideo.playsInline = true;
+        modalVideo.setAttribute('playsinline', '');
+        modalVideo.setAttribute('webkit-playsinline', '');
+
+        const optimalTrailerSrc = isMobileDevice()
+            ? LOCAL_1080P_URL
+            : (supportsAV1Video(modalVideo) ? MASTER_4K_URL : LOCAL_4K_URL);
+
+        const fallbackModalSource = () => {
             const cur = modalVideo.currentSrc || modalVideo.src || '';
             if (cur.includes('github.com') || cur.includes('release-assets')) {
-                console.warn('Trailer 4K remote failed, trying local 4K');
-                modalVideo.src = 'assets/experience-4k.mp4';
+                console.warn('Trailer 4K remote unavailable, falling back to local 4K');
+                modalVideo.src = isMobileDevice() ? LOCAL_1080P_URL : LOCAL_4K_URL;
                 modalVideo.load();
                 modalVideo.play().catch(() => {});
-            } else if (!cur.includes('experience-1080p.mp4')) {
-                console.warn('Trailer video failed, falling back to 1080p:', cur);
-                modalVideo.src = 'assets/experience-1080p.mp4';
+            } else if (cur.includes('experience-4k.mp4')) {
+                console.warn('Trailer local 4K unavailable, falling back to 1080p');
+                modalVideo.src = LOCAL_1080P_URL;
+                modalVideo.load();
+                modalVideo.play().catch(() => {});
+            } else if (!cur.includes('experience-720p.mp4')) {
+                console.warn('Trailer 1080p failed, falling back to 720p:', cur);
+                modalVideo.src = LOCAL_720P_URL;
                 modalVideo.load();
                 modalVideo.play().catch(() => {});
             }
+        };
+
+        modalVideo.addEventListener('error', fallbackModalSource);
+        modalVideo.addEventListener('loadeddata', () => {
+            if (modalVideo.videoWidth === 0) {
+                fallbackModalSource();
+            }
         });
+
+        modalVideo.src = optimalTrailerSrc;
     }
 
     // Open modal function
@@ -323,6 +399,7 @@ function initTrailerModal() {
         }
 
         if (modalVideo) {
+            modalVideo.muted = false;
             modalVideo.currentTime = 0;
             const playPromise = modalVideo.play();
             if (playPromise !== undefined) {
@@ -374,8 +451,8 @@ function initReminder() {
         const title = 'VARANASI - Movie Release';
         const details = 'VARANASI releases in theaters worldwide!';
         const location = 'Theaters Worldwide';
-        const startDate = '20270407T000000';
-        const endDate = '20270407T235959';
+        const startDate = '20270812T000000';
+        const endDate = '20270812T235959';
         
         // Generate Google Calendar URL
         const googleCalendarUrl = `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${encodeURIComponent(title)}&details=${encodeURIComponent(details)}&location=${encodeURIComponent(location)}&dates=${startDate}/${endDate}`;
@@ -732,19 +809,37 @@ function initCinemaScopes() {
         });
     });
 
-    // Multi-Resolution Video Setup (Pristine 4K Master via CDN + Local High-Definition Assets)
-    const MASTER_4K_URL = "https://github.com/Haaseth-Abhiram/Varanasi-Movie-Website/releases/download/v1.0.0/experience-4k.mp4";
+    // Multi-Resolution Video Setup (Mobile-safe H.264 default on phones + Pristine 4K Master on Desktop)
+    const mobileViewport = isMobileDevice();
+    const canPlayAV1 = supportsAV1Video(videoEl);
     const RESOLUTION_SOURCES = {
-        2160: MASTER_4K_URL,
-        1080: "assets/experience-1080p.mp4",
-        720: "assets/experience-720p.mp4",
-        480: "assets/experience-480p.mp4"
+        2160: (!mobileViewport && canPlayAV1) ? MASTER_4K_URL : LOCAL_4K_URL,
+        1080: LOCAL_1080P_URL,
+        720: LOCAL_720P_URL,
+        480: LOCAL_480P_URL
     };
 
-    let activeResolution = 2160;
-    let currentLoadedSrc = MASTER_4K_URL;
+    const settingsWrapper = document.getElementById('scope-settings-wrapper');
+    const settingsBtn = document.getElementById('scope-settings-btn');
+    const resLabel = document.getElementById('scope-res-label');
+    const qualityOptions = document.querySelectorAll('.scope-quality-option');
+
+    let activeResolution = mobileViewport ? 1080 : 2160;
+    let currentLoadedSrc = RESOLUTION_SOURCES[activeResolution];
     const qualityToast = document.getElementById('scope-quality-toast');
     let toastTimer = null;
+
+    if (resLabel) {
+        resLabel.textContent = activeResolution === 2160 ? '4K' : '1080p';
+    }
+    qualityOptions.forEach(opt => {
+        const optQ = parseInt(opt.getAttribute('data-quality'), 10);
+        if (optQ === activeResolution) {
+            opt.classList.add('active');
+        } else {
+            opt.classList.remove('active');
+        }
+    });
 
     function showQualityToast(text) {
         if (!qualityToast) return;
@@ -757,7 +852,12 @@ function initCinemaScopes() {
     }
 
     function startVideoPlayback() {
+        videoEl.defaultMuted = true;
         videoEl.muted = true;
+        videoEl.playsInline = true;
+        videoEl.setAttribute('playsinline', '');
+        videoEl.setAttribute('webkit-playsinline', '');
+        if (volumeIcon) volumeIcon.textContent = '🔇';
         const playPromise = videoEl.play();
         if (playPromise !== undefined) {
             playPromise.then(() => {
@@ -770,32 +870,58 @@ function initCinemaScopes() {
         }
     }
 
-    // Resilient multi-tier fallback:
-    // 1. If GitHub Release 4K has network issue -> fall back to local 4K (assets/experience-4k.mp4)
-    // 2. If local 4K has issue -> fall back to 1080p Full HD (assets/experience-1080p.mp4)
-    videoEl.addEventListener('error', () => {
+    // Resilient multi-tier fallback (handles both network errors and audio-only/unsupported codec black screens):
+    // 1. Remote 4K AV1 -> Local 4K H.264 (desktop) or 1080p H.264 (mobile)
+    // 2. Local 4K H.264 -> 1080p H.264
+    // 3. 1080p H.264 -> 720p H.264
+    function fallbackScopeSource() {
         const cur = videoEl.currentSrc || videoEl.src || '';
-        console.warn('Cinema scope video error on source:', cur);
+        console.warn('Cinema scope video fallback triggered for source:', cur);
         if (cur.includes('github.com') || cur.includes('release-assets')) {
-            console.log('Falling back to local 4K source');
-            currentLoadedSrc = "assets/experience-4k.mp4";
-            videoEl.src = "assets/experience-4k.mp4";
+            const nextSrc = mobileViewport ? LOCAL_1080P_URL : LOCAL_4K_URL;
+            currentLoadedSrc = nextSrc;
+            videoEl.src = nextSrc;
             videoEl.load();
             startVideoPlayback();
-        } else if (!cur.includes('experience-1080p.mp4')) {
-            console.log('Falling back to 1080p Full HD source');
-            currentLoadedSrc = RESOLUTION_SOURCES[1080];
-            videoEl.src = RESOLUTION_SOURCES[1080];
+            if (resLabel) resLabel.textContent = mobileViewport ? '1080p' : '4K';
+        } else if (cur.includes('experience-4k.mp4')) {
+            currentLoadedSrc = LOCAL_1080P_URL;
+            videoEl.src = LOCAL_1080P_URL;
             videoEl.load();
             startVideoPlayback();
             if (resLabel) resLabel.textContent = '1080p';
+        } else if (!cur.includes('experience-720p.mp4')) {
+            currentLoadedSrc = LOCAL_720P_URL;
+            videoEl.src = LOCAL_720P_URL;
+            videoEl.load();
+            startVideoPlayback();
+            if (resLabel) resLabel.textContent = '720p';
+        }
+    }
+
+    videoEl.addEventListener('error', fallbackScopeSource);
+    videoEl.addEventListener('loadeddata', () => {
+        if (videoEl.videoWidth === 0) {
+            fallbackScopeSource();
         }
     });
 
-    // Set initial pristine 4K video source immediately
-    videoEl.src = RESOLUTION_SOURCES[2160];
+    // Set initial video source immediately
+    videoEl.src = currentLoadedSrc;
     videoEl.load();
     startVideoPlayback();
+
+    // Retry muted playback when Cinema Scopes section scrolls into view on mobile
+    if ('IntersectionObserver' in window) {
+        const scopeObserver = new IntersectionObserver((entries) => {
+            entries.forEach(entry => {
+                if (entry.isIntersecting && videoEl.paused && window.pageYOffset >= 350) {
+                    startVideoPlayback();
+                }
+            });
+        }, { threshold: 0.25 });
+        scopeObserver.observe(screenContainer);
+    }
 
     // Playback Controls
     function togglePlay(e) {
@@ -811,9 +937,10 @@ function initCinemaScopes() {
                     if (volumeIcon) volumeIcon.textContent = '🔊';
                 }).catch(() => {
                     videoEl.muted = true;
-                    videoEl.play();
+                    videoEl.play().catch(() => {});
                     if (playOverlay) playOverlay.classList.add('hidden');
                     if (playIcon) playIcon.textContent = '❚❚';
+                    if (volumeIcon) volumeIcon.textContent = '🔇';
                 });
             }
         } else {
@@ -825,6 +952,10 @@ function initCinemaScopes() {
 
     if (playOverlay) playOverlay.addEventListener('click', togglePlay);
     if (playBtn) playBtn.addEventListener('click', togglePlay);
+    screenContainer.addEventListener('click', (e) => {
+        if (e.target.closest('.scope-controls-bar') || e.target.closest('#scope-center-play')) return;
+        togglePlay(e);
+    });
 
     videoEl.addEventListener('play', () => {
         if (!videoEl.muted) {
@@ -907,11 +1038,6 @@ function initCinemaScopes() {
     }
 
     // Quality & Resolution Settings
-    const settingsWrapper = document.getElementById('scope-settings-wrapper');
-    const settingsBtn = document.getElementById('scope-settings-btn');
-    const resLabel = document.getElementById('scope-res-label');
-    const qualityOptions = document.querySelectorAll('.scope-quality-option');
-
     if (settingsBtn && settingsWrapper) {
         settingsBtn.addEventListener('click', (e) => {
             e.stopPropagation();
@@ -971,9 +1097,13 @@ function initCinemaScopes() {
         // 3. Native high-definition source switching with seamless timestamp preservation
         let targetSrc = RESOLUTION_SOURCES[q];
         if (q === -1 || !targetSrc) {
-            targetSrc = (window.innerWidth >= 1920 || window.devicePixelRatio >= 1.5)
-                ? RESOLUTION_SOURCES[2160]
-                : RESOLUTION_SOURCES[1080];
+            if (isMobileDevice()) {
+                targetSrc = RESOLUTION_SOURCES[1080];
+            } else {
+                targetSrc = (window.innerWidth >= 1920 || window.devicePixelRatio >= 1.5)
+                    ? RESOLUTION_SOURCES[2160]
+                    : RESOLUTION_SOURCES[1080];
+            }
         }
 
         if (targetSrc) {
@@ -1019,7 +1149,11 @@ function initCinemaScopes() {
             e.stopPropagation();
             if (!document.fullscreenElement) {
                 if (screenContainer.requestFullscreen) {
-                    screenContainer.requestFullscreen();
+                    screenContainer.requestFullscreen().catch(() => {
+                        if (videoEl.webkitEnterFullscreen) {
+                            videoEl.webkitEnterFullscreen();
+                        }
+                    });
                 } else if (videoEl.webkitEnterFullscreen) {
                     videoEl.webkitEnterFullscreen();
                 }
