@@ -1,7 +1,7 @@
 // ====================================
 // CONFIGURATION
 // ====================================
-const RELEASE_DATE = new Date('2027-08-12T00:00:00+05:30'); // IST timezone
+const RELEASE_DATE = new Date('2027-09-30T00:00:00+05:30'); // IST timezone
 const YOUTUBE_TRAILER_ID = 'jDGETw3YAHc'; // YouTube video ID
 const BACKGROUND_VIDEO_START_TIME = 150; // 2:30 in seconds
 
@@ -485,8 +485,8 @@ function initReminder() {
         const title = 'VARANASI - Movie Release';
         const details = 'VARANASI releases in theaters worldwide!';
         const location = 'Theaters Worldwide';
-        const startDate = '20270812T000000';
-        const endDate = '20270812T235959';
+        const startDate = '20270930T000000';
+        const endDate = '20270930T235959';
         
         // Generate Google Calendar URL
         const googleCalendarUrl = `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${encodeURIComponent(title)}&details=${encodeURIComponent(details)}&location=${encodeURIComponent(location)}&dates=${startDate}/${endDate}`;
